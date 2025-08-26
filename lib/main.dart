@@ -1,5 +1,7 @@
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 void main() => runApp(const KaptanChatApp());
@@ -190,17 +192,53 @@ class _WavePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _WavePainter oldDelegate) =>
-      oldDelegate.t != t ||
-      oldDelegate.color != color ||
-      oldDelegate.amp != amp ||
-      oldDelegate.waveLen != waveLen;
+  bool shouldRepaint(covariant _WavePainter old) =>
+      old.t != t ||
+      old.color != color ||
+      old.amp != amp ||
+      old.waveLen != waveLen;
 }
 
-/* =============== LOGIN (TCKN + Şifre -> Sonra butonlar) =============== */
+/* ====================== PLATFORM POPUP HELPER ====================== */
+Future<void> _platformPopup(BuildContext context, String message,
+    {String title = 'Bilgi'}) async {
+  if (Platform.isIOS) {
+    return showCupertinoDialog<void>(
+      context: context,
+      builder: (_) => CupertinoAlertDialog(
+        title: Text(title),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(message),
+        ),
+        actions: [
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Tamam'),
+          ),
+        ],
+      ),
+    );
+  } else {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Tamam')),
+        ],
+      ),
+    );
+  }
+}
+
+/* =============== LOGIN (Modern Kart — LOGOSUZ) =============== */
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
-
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -208,24 +246,23 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final tcknCtrl = TextEditingController();
   final passCtrl = TextEditingController();
-  bool _loggedIn = false;
+  bool _obscure = true;
 
-  void _simulateLogin() {
-    // Basit ön kontrol: TCKN 11 haneli mi? Şifre boş mu?
+  void _simulateLogin() async {
     if (tcknCtrl.text.trim().length != 11) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('TC Kimlik No 11 haneli olmalı.')),
-      );
+      await _platformPopup(context, 'TC Kimlik No 11 haneli olmalı.');
       return;
     }
     if (passCtrl.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lütfen şifre girin.')),
-      );
+      await _platformPopup(context, 'Lütfen şifre girin.');
       return;
     }
-    // Gerçek doğrulama yok -> giriş başarılı say
-    setState(() => _loggedIn = true);
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      _slideFade(
+          const ChatScreen(userName: 'Kullanıcı', startListening: false)),
+    );
   }
 
   @override
@@ -234,152 +271,107 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: const Color(0xFF0055A4),
       body: SafeArea(
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              child: !_loggedIn ? _buildLoginForm() : _buildModeButtons(),
+            child: Column(
+              children: [
+                const Text(
+                  'KAPTAN CHAT',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 2,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.12),
+                        blurRadius: 16,
+                        offset: const Offset(0, 8),
+                      )
+                    ],
+                  ),
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    children: [
+                      TextField(
+                        controller: tcknCtrl,
+                        keyboardType: TextInputType.number,
+                        maxLength: 11,
+                        enableInteractiveSelection: true,
+                        enableSuggestions: false,
+                        autocorrect: false,
+                        decoration: InputDecoration(
+                          labelText: 'TC Kimlik No',
+                          counterText: '',
+                          prefixIcon: const Icon(Icons.badge_outlined),
+                          filled: true,
+                          fillColor: const Color(0xFFF6F8FA),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: passCtrl,
+                        obscureText: _obscure,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _simulateLogin(),
+                        enableIMEPersonalizedLearning: true,
+                        decoration: InputDecoration(
+                          labelText: 'Şifre',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            icon: Icon(_obscure
+                                ? Icons.visibility_off
+                                : Icons.visibility),
+                            onPressed: () =>
+                                setState(() => _obscure = !_obscure),
+                          ),
+                          filled: true,
+                          fillColor: const Color(0xFFF6F8FA),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          icon: const Icon(Icons.login),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0055A4),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14)),
+                            elevation: 2,
+                          ),
+                          onPressed: _simulateLogin,
+                          label: const Text('Giriş Yap'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Image.asset('assets/images/giris.png', width: 220),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildLoginForm() {
-    return Column(
-      key: const ValueKey('loginForm'),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Image.asset('assets/images/giris.png', width: 220),
-        const SizedBox(height: 24),
-        const Text(
-          'KAPTAN CHAT',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 24),
-        TextField(
-          controller: tcknCtrl,
-          keyboardType: TextInputType.number,
-          maxLength: 11,
-          style: const TextStyle(color: Colors.black87),
-          decoration: InputDecoration(
-            counterText: '',
-            filled: true,
-            fillColor: Colors.white,
-            hintText: 'TC Kimlik No (11 haneli)',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          ),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: passCtrl,
-          obscureText: true,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _simulateLogin(),
-          style: const TextStyle(color: Colors.black87),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: Colors.white,
-            hintText: 'Şifre',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
-            ),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          ),
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: const Color(0xFF0055A4),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              elevation: 2,
-            ),
-            onPressed: _simulateLogin,
-            child: const Text('Giriş Yap'),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildModeButtons() {
-    return Column(
-      key: const ValueKey('modeButtons'),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.verified_user, color: Colors.white, size: 56),
-        const SizedBox(height: 10),
-        const Text(
-          'Giriş başarılı (simüle)',
-          style: TextStyle(color: Colors.white70),
-        ),
-        const SizedBox(height: 24),
-        Row(
-          children: [
-            Expanded(
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF0055A4),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                  elevation: 2,
-                ),
-                onPressed: () => Navigator.pushReplacement(
-                  context,
-                  _slideFade(const ChatScreen(
-                    userName: 'Kullanıcı',
-                    startListening: true,
-                  )),
-                ),
-                icon: const Icon(Icons.mic),
-                label: const Text('Sesli Konuşma'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF0055A4),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                  elevation: 2,
-                ),
-                onPressed: () => Navigator.pushReplacement(
-                  context,
-                  _slideFade(const ChatScreen(
-                    userName: 'Kullanıcı',
-                    startListening: false,
-                  )),
-                ),
-                icon: const Icon(Icons.chat_bubble_outline),
-                label: const Text('Yazarak Konuşma'),
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 
@@ -410,10 +402,28 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _Msg {
+  final String text;
+  final bool isUser;
+  final bool isTyping; // asistan yazıyor animasyonu
+  final DateTime time;
+
+  _Msg({
+    required this.text,
+    required this.isUser,
+    this.isTyping = false,
+    DateTime? time,
+  }) : time = time ?? DateTime.now();
+}
+
+class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   final List<_Msg> _messages = [];
   final _controller = TextEditingController();
   final _scroll = ScrollController();
+
+  // ***** Zıplamayı DURDURAN mantık *****
+  bool _stickToBottom = true; // sadece en alttayken yapış
+
   late stt.SpeechToText _speech;
   bool _isListening = false;
 
@@ -421,6 +431,16 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _speech = stt.SpeechToText();
+
+    // Kullanıcı en alt civarında mı? -> sadece o zaman yapış
+    _scroll.addListener(() {
+      if (!_scroll.hasClients) return;
+      final distanceFromBottom =
+          _scroll.position.maxScrollExtent - _scroll.position.pixels;
+      // 48px’ten daha yakınsa “en altta” say
+      _stickToBottom = distanceFromBottom <= 48.0;
+    });
+
     if (widget.startListening) {
       Future.delayed(const Duration(milliseconds: 400), _toggleListen);
     }
@@ -448,6 +468,8 @@ class _ChatScreenState extends State<ChatScreen> {
             }
           },
         );
+      } else {
+        await _platformPopup(context, 'Mikrofon başlatılamadı.');
       }
     } else {
       await _speech.stop();
@@ -456,44 +478,67 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _goFeedback() async {
-    // Dinleme açıksa kapat
     if (_isListening) {
       await _speech.stop();
       setState(() => _isListening = false);
     }
-    // Mesajları temizlemek istersen (opsiyonel)
     _messages.clear();
-
     if (!mounted) return;
-    // Feedback ekranına git
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const FeedbackScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const FeedbackScreen()));
   }
 
   void _send() {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
+
     setState(() {
       _messages.add(_Msg(text: text, isUser: true));
-      _messages.add(_Msg(text: "Bunu duydum: $text", isUser: false));
     });
     _controller.clear();
-    _scrollToBottom();
+    _maybeStickToBottom(); // animasyon YOK, sadece en alttaysa
+
+    // asistan typing simülasyonu
+    final typingMsg = _Msg(text: '', isUser: false, isTyping: true);
+    setState(() => _messages.add(typingMsg));
+    _maybeStickToBottom();
+
+    Future.delayed(const Duration(milliseconds: 1200), () {
+      if (!mounted) return;
+      final idx = _messages.indexOf(typingMsg);
+      if (idx != -1) {
+        setState(() {
+          _messages.removeAt(idx);
+          _messages.add(_Msg(text: "Bunu duydum: $text", isUser: false));
+        });
+        _maybeStickToBottom();
+      }
+    });
   }
 
-  void _scrollToBottom() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scroll.hasClients) {
-          _scroll.animateTo(
-            _scroll.position.maxScrollExtent + 80,
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOut,
-          );
+  // ***** En alttayken animasyonsuz yapış *****
+  void _maybeStickToBottom() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scroll.hasClients || !_stickToBottom) return;
+        final max = _scroll.position.maxScrollExtent;
+        try {
+          _scroll.jumpTo(max); // animasyonsuz
+        } catch (_) {
+          // bazı edge durumlarda range hatası olursa 0ms'e yakın mini animasyon
+          _scroll.animateTo(max,
+              duration: const Duration(milliseconds: 1), curve: Curves.linear);
         }
       });
 
+  String _hhmm(DateTime t) {
+    final h = t.hour.toString().padLeft(2, '0');
+    final m = t.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bgApp = Theme.of(context).scaffoldBackgroundColor; // 0xFFF6F8FA
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF0055A4),
@@ -503,17 +548,14 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.only(left: 8),
-              child: Image.asset(
-                'assets/images/dumen.png',
-                height: 42,
-                fit: BoxFit.contain,
-              ),
+              child: Image.asset('assets/images/dumen.png',
+                  height: 42, fit: BoxFit.contain),
             ),
-            Expanded(
+            const Expanded(
               child: Center(
                 child: Text(
                   'KAPTAN HEP YANINIZDA',
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
@@ -525,7 +567,7 @@ class _ChatScreenState extends State<ChatScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: InkWell(
-                onTap: _goFeedback, // ❗ Artık feedback ekranına gider
+                onTap: _goFeedback,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: const [
@@ -543,89 +585,98 @@ class _ChatScreenState extends State<ChatScreen> {
           ],
         ),
       ),
-      body: Column(children: [
-        Expanded(
-          child: ListView.builder(
-            controller: _scroll,
-            padding: const EdgeInsets.all(12),
-            itemCount: _messages.length,
-            itemBuilder: (_, i) => _Bubble(msg: _messages[i]),
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                  color: Color(0x11000000),
-                  blurRadius: 4,
-                  offset: Offset(0, -1))
-            ],
-          ),
-          child: Row(children: [
-            IconButton(
-              icon: Icon(_isListening ? Icons.mic : Icons.mic_none,
-                  color: const Color(0xFF0055A4)),
-              onPressed: _toggleListen,
-              tooltip: _isListening ? 'Dinlemeyi durdur' : 'Konuşarak yaz',
+      body: Container(
+        color: bgApp,
+        child: Column(children: [
+          Expanded(
+            child: ListView.builder(
+              controller: _scroll,
+              physics: const ClampingScrollPhysics(), // daha sabit his
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+              itemCount: _messages.length,
+              itemBuilder: (_, i) {
+                final m = _messages[i];
+                if (m.isTyping) return const _TypingBubble();
+                return _Bubble(msg: m, timeText: _hhmm(m.time));
+              },
             ),
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                minLines: 1,
-                maxLines: 5,
-                decoration: InputDecoration(
-                  hintText: 'Mesaj yazın veya konuşun...',
-                  filled: true,
-                  fillColor: const Color(0xFFF1F5F9),
-                  border: OutlineInputBorder(
-                    borderSide: BorderSide.none,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          ),
+          // INPUT BAR (arka planla kesintisiz)
+          Container(
+            color: bgApp,
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+            child: SafeArea(
+              top: false,
+              bottom: true,
+              child: Row(children: [
+                IconButton(
+                  icon: Icon(_isListening ? Icons.mic : Icons.mic_none,
+                      color: const Color(0xFF0055A4)),
+                  onPressed: _toggleListen,
+                  tooltip: _isListening ? 'Dinlemeyi durdur' : 'Konuşarak yaz',
                 ),
-              ),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    keyboardType: TextInputType.text,
+                    textCapitalization: TextCapitalization.sentences,
+                    enableSuggestions: true,
+                    autocorrect: true,
+                    minLines: 1,
+                    maxLines: 5,
+                    decoration: InputDecoration(
+                      hintText: 'Mesaj yazın veya konuşun...',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderSide: BorderSide(color: Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon:
+                      const Icon(Icons.send_rounded, color: Color(0xFF0055A4)),
+                  onPressed: _send,
+                  tooltip: 'Gönder',
+                ),
+              ]),
             ),
-            IconButton(
-              icon: const Icon(Icons.send_rounded, color: Color(0xFF0055A4)),
-              onPressed: _send,
-              tooltip: 'Gönder',
-            ),
-          ]),
-        ),
-      ]),
+          ),
+        ]),
+      ),
     );
   }
 }
 
-class _Msg {
-  final String text;
-  final bool isUser;
-  _Msg({required this.text, required this.isUser});
-}
-
+/* =============== Mesaj Balonu + Çift Tik =============== */
 class _Bubble extends StatelessWidget {
   final _Msg msg;
-  const _Bubble({required this.msg});
+  final String timeText;
+  const _Bubble({super.key, required this.msg, required this.timeText});
 
   @override
   Widget build(BuildContext context) {
-    final bg = msg.isUser ? const Color(0xFF0055A4) : Colors.white;
-    final fg = msg.isUser ? Colors.white : const Color(0xFF111827);
-    final align = msg.isUser ? Alignment.centerRight : Alignment.centerLeft;
-    final radius = msg.isUser
+    final isUser = msg.isUser;
+    final bg = isUser ? const Color(0xFF0055A4) : Colors.white;
+    final fg = isUser ? Colors.white : const Color(0xFF111827);
+    final align = isUser ? Alignment.centerRight : Alignment.centerLeft;
+    final radius = isUser
         ? const BorderRadius.only(
             topLeft: Radius.circular(14),
             bottomLeft: Radius.circular(14),
-            topRight: Radius.circular(14),
-          )
+            topRight: Radius.circular(14))
         : const BorderRadius.only(
             topLeft: Radius.circular(14),
             bottomRight: Radius.circular(14),
-            topRight: Radius.circular(14),
-          );
+            topRight: Radius.circular(14));
 
     return Align(
       alignment: align,
@@ -637,69 +688,162 @@ class _Bubble extends StatelessWidget {
           borderRadius: radius,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 4,
+                offset: const Offset(0, 2))
           ],
         ),
-        child: Text(
-          msg.text,
-          style: TextStyle(color: fg, fontSize: 15, height: 1.3),
+        child: Column(
+          crossAxisAlignment:
+              isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(msg.text,
+                style: TextStyle(color: fg, fontSize: 15, height: 1.3)),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  timeText,
+                  style: TextStyle(
+                    color: isUser
+                        ? Colors.white.withValues(alpha: 0.90)
+                        : Colors.grey.shade600,
+                    fontSize: 11,
+                  ),
+                ),
+                if (isUser) ...[
+                  const SizedBox(width: 6),
+                  const Icon(Icons.done_all,
+                      size: 16, color: Color(0xFF1DA1F2)), // mavi çift tik
+                ],
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/* =============== FEEDBACK SCREEN =============== */
+/* =============== Yazıyor… Üç Nokta Balonu =============== */
+class _TypingBubble extends StatefulWidget {
+  const _TypingBubble({super.key});
+  @override
+  State<_TypingBubble> createState() => _TypingBubbleState();
+}
+
+class _TypingBubbleState extends State<_TypingBubble>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _c;
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 900))
+      ..repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = Colors.white;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(14),
+            bottomRight: Radius.circular(14),
+            topRight: Radius.circular(14),
+          ),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 4,
+                offset: const Offset(0, 2))
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _Dot(controller: _c, offset: 0.0),
+            const SizedBox(width: 4),
+            _Dot(controller: _c, offset: 0.2),
+            const SizedBox(width: 4),
+            _Dot(controller: _c, offset: 0.4),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  final AnimationController controller;
+  final double offset; // faz kayması
+  const _Dot({required this.controller, required this.offset});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (_, __) {
+        final t = (controller.value + offset) % 1.0;
+        final scale = 0.7 + (math.sin(t * math.pi * 2) + 1) * 0.15; // 0.7..1.0
+        return Transform.scale(
+          scale: scale,
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: const BoxDecoration(
+              color: Color(0xFF0055A4),
+              shape: BoxShape.circle,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/* =============== FEEDBACK SCREEN (Platform popup + X buton) =============== */
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({super.key});
-
   @override
   State<FeedbackScreen> createState() => _FeedbackScreenState();
 }
 
 class _FeedbackScreenState extends State<FeedbackScreen> {
-  int _speed = 0, _accuracy = 0, _satisfaction = 0;
+  int _stars = 0;
   String _comment = '';
 
-  bool get _canSend => _speed > 0 && _accuracy > 0 && _satisfaction > 0;
+  Future<void> _submit() async {
+    if (_stars == 0) {
+      await _platformPopup(context, 'Lütfen yıldız seçin.');
+      return;
+    }
+    // Backend’e gönderim noktası
+    debugPrint('Yıldız: $_stars, Yorum: $_comment');
 
-  Widget _buildStars(int value, void Function(int) onTap) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(5, (i) {
-        return IconButton(
-          icon: Icon(
-            i < value ? Icons.star : Icons.star_border,
-            color: Colors.amber,
-          ),
-          onPressed: () => onTap(i + 1),
-        );
-      }),
+    await _platformPopup(context, 'Değerlendirmeniz kaydedildi!');
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
     );
   }
 
-  void _submit() {
-    if (!_canSend) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Lütfen tüm kriterler için en az 1 yıldız seçin.')),
-      );
-      return;
-    }
-
-    // Backend'e gönderim yeri (HTTP vs.)
-    debugPrint(
-        'Hız: $_speed, Doğruluk: $_accuracy, Memnuniyet: $_satisfaction, Yorum: $_comment');
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Değerlendirmeniz kaydedildi!')),
-    );
-
-    // Login ekranına dön (stack'i temizle)
+  void _exitWithoutFeedback() {
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,
@@ -710,81 +854,111 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         backgroundColor: const Color(0xFF0055A4),
-        title: const Text('Değerlendirme'),
+        title: const Text(
+          'Değerlendirme',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            letterSpacing: 0.5,
+          ),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Çıkış',
+            onPressed: _exitWithoutFeedback,
+            icon: const Icon(Icons.close, color: Colors.white),
+          ),
+        ],
       ),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Text('Hız', style: TextStyle(fontSize: 18)),
-                  const Spacer(),
-                  _buildStars(_speed, (val) => setState(() => _speed = val)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Text('Doğruluk', style: TextStyle(fontSize: 18)),
-                  const Spacer(),
-                  _buildStars(
-                      _accuracy, (val) => setState(() => _accuracy = val)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Text('Memnuniyet', style: TextStyle(fontSize: 18)),
-                  const Spacer(),
-                  _buildStars(_satisfaction,
-                      (val) => setState(() => _satisfaction = val)),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Tüm kriterler için en az bir yıldız seçiniz.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                ),
-              ),
-              const SizedBox(height: 24),
-              TextField(
-                minLines: 2,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  hintText: 'Eklemek İstedikleriniz',
-                  hintStyle: TextStyle(color: Colors.grey.shade400),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05),
+                          blurRadius: 12,
+                          offset: const Offset(0, 6))
+                    ],
                   ),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                ),
-                onChanged: (val) => setState(() => _comment = val),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0055A4),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Sohbet deneyiminizi değerlendirir misiniz?',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 6,
+                        children: List.generate(5, (i) {
+                          final idx = i + 1;
+                          final filled = idx <= _stars;
+                          return IconButton(
+                            iconSize: 32,
+                            onPressed: () => setState(() => _stars = idx),
+                            icon: Icon(filled ? Icons.star : Icons.star_border,
+                                color: Colors.amber),
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        minLines: 2,
+                        maxLines: 4,
+                        keyboardType: TextInputType.text,
+                        textCapitalization: TextCapitalization.sentences,
+                        enableSuggestions: true,
+                        autocorrect: true,
+                        decoration: InputDecoration(
+                          hintText: 'Eklemek istedikleriniz...',
+                          hintStyle: TextStyle(color: Colors.grey.shade500),
+                          filled: true,
+                          fillColor: const Color(0xFFF6F8FA),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                        ),
+                        onChanged: (v) => setState(() => _comment = v),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0055A4),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: _submit,
+                          child: const Text('Gönder'),
+                        ),
+                      ),
+                    ],
                   ),
-                  onPressed: _canSend ? _submit : null,
-                  child: const Text('Gönder'),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
