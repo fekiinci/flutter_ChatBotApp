@@ -1,6 +1,6 @@
 name: kaptan_chat
 description: Kaptan Chat uygulaması
-publish_to: 'none' 
+publish_to: "none"
 
 version: 1.0.0+1
 
@@ -11,7 +11,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_launcher_icons: ^0.14.4
-  speech_to_text: ^6.6.1
+  speech_to_text: ^7.0.0
 
 dev_dependencies:
   flutter_test:
@@ -23,7 +23,8 @@ flutter:
   assets:
     - assets/images/dumen.png
     - assets/images/giris.png
-    - assets/images/icon.png  
+    - assets/images/icon.png
+    - assets/images/DenizBank.png
 
 flutter_icons:
   android: true

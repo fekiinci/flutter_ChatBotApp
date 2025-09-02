@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'dart:async';
+import 'package:flutter/services.dart';
 
 void main() => runApp(const KaptanChatApp());
 
@@ -258,12 +260,27 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     if (!mounted) return;
+
     Navigator.pushReplacement(
       context,
-      _slideFade(
-          const ChatScreen(userName: 'Kullanıcı', startListening: false)),
+      _slideFade(const MobilDenizScreen()),
     );
   }
+
+  PageRouteBuilder _slideFade(Widget page) => PageRouteBuilder(
+        pageBuilder: (_, __, ___) => page,
+        transitionDuration: const Duration(milliseconds: 360),
+        transitionsBuilder: (_, anim, __, child) {
+          final offset =
+              Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero)
+                  .chain(CurveTween(curve: Curves.easeOutCubic))
+                  .animate(anim);
+          final fade = CurvedAnimation(parent: anim, curve: Curves.easeOut);
+          return SlideTransition(
+              position: offset,
+              child: FadeTransition(opacity: fade, child: child));
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -292,7 +309,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     borderRadius: BorderRadius.circular(18),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.12),
+                        color: Colors.black.withOpacity(0.12),
                         blurRadius: 16,
                         offset: const Offset(0, 8),
                       )
@@ -304,7 +321,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       TextField(
                         controller: tcknCtrl,
                         keyboardType: TextInputType.number,
-                        maxLength: 11,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(
+                              11), // max 11 karakter
+                        ],
                         enableInteractiveSelection: true,
                         enableSuggestions: false,
                         autocorrect: false,
@@ -374,21 +395,438 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
 
-  PageRouteBuilder _slideFade(Widget page) => PageRouteBuilder(
-        pageBuilder: (_, __, ___) => page,
-        transitionDuration: const Duration(milliseconds: 360),
-        transitionsBuilder: (_, anim, __, child) {
-          final offset =
-              Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero)
-                  .chain(CurveTween(curve: Curves.easeOutCubic))
-                  .animate(anim);
-          final fade = CurvedAnimation(parent: anim, curve: Curves.easeOut);
-          return SlideTransition(
-              position: offset,
-              child: FadeTransition(opacity: fade, child: child));
-        },
-      );
+/* ====================== MOBİLDENİZ EKRANI ===================== */
+class MobilDenizScreen extends StatefulWidget {
+  const MobilDenizScreen({super.key});
+
+  @override
+  State<MobilDenizScreen> createState() => _MobilDenizScreenState();
+}
+
+class _MobilDenizScreenState extends State<MobilDenizScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Status bar'ı lacivert yapıyoruz
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            _buildHeader(),
+            _buildContent(),
+            _buildBottomNavigation(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFF1E3A8A),
+            Color(0xFF2563EB),
+          ],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            children: [
+              _buildTopNavigation(),
+              const SizedBox(height: 24),
+              _buildTabNavigation(),
+              const SizedBox(height: 24),
+              _buildAccountInfo(),
+              const SizedBox(height: 16),
+              _buildBalance(),
+              const SizedBox(height: 24),
+              _buildActionButtons(),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopNavigation() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Row(
+          children: [
+            InkWell(
+              onTap: () {
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                );
+              },
+              child: Transform.rotate(
+                angle: 3.14159, // 180 derece (radyan cinsinden)
+                child: const Icon(
+                  Icons.logout,
+                  size: 20,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 130,
+              height: 40,
+              child: Image.asset(
+                'assets/images/DenizBank.png',
+                fit: BoxFit.contain,
+              ),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            InkWell(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ChatScreen(
+                      userName: 'User',
+                      startListening: false,
+                    ),
+                  ),
+                );
+              },
+              child:
+                  Image.asset('assets/images/dumen.png', width: 35, height: 35),
+            ),
+            const SizedBox(width: 12),
+            const Icon(Icons.notifications_outlined,
+                color: Colors.white, size: 20),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTabNavigation() {
+    return Row(
+      children: [
+        Column(
+          children: [
+            const Text(
+              'HESAPLAR',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Container(
+              width: 64,
+              height: 2,
+              color: Colors.white,
+            ),
+          ],
+        ),
+        const SizedBox(width: 32),
+        const Text(
+          'KARTLAR',
+          style: TextStyle(
+            color: Colors.white70,
+            fontSize: 14,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+        const SizedBox(width: 32),
+        const Text(
+          'FİNANSAL ÖZET',
+          style: TextStyle(
+            color: Colors.white70,
+            fontSize: 14,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAccountInfo() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'User',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              Text(
+                '11111111 - 351 / Maltepe',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+          const Row(
+            children: [
+              Icon(Icons.keyboard_arrow_down, color: Colors.white, size: 20),
+              SizedBox(width: 8),
+              Icon(Icons.visibility, color: Colors.white, size: 20),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBalance() {
+    return const Column(
+      children: [
+        Text(
+          'Kullanılabilir Bakiye',
+          style: TextStyle(
+            color: Colors.white70,
+            fontSize: 14,
+          ),
+        ),
+        SizedBox(height: 4),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              '0,00 TL',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            SizedBox(width: 8),
+            Icon(Icons.keyboard_arrow_down, color: Colors.white, size: 20),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActionButtons() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceAround,
+      children: [
+        _buildActionButton(Icons.send, 'Para\nGönder'),
+        _buildActionButton(Icons.credit_card, 'Fatura\nÖde'),
+        _buildActionButton(Icons.qr_code, 'QR\nİşlemleri'),
+        _buildActionButton(Icons.share, 'IBAN\nPaylaş'),
+      ],
+    );
+  }
+
+  Widget _buildActionButton(IconData icon, String label) {
+    return Column(
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.2),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(
+            icon,
+            color: Colors.white,
+            size: 24,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildContent() {
+    return Expanded(
+      child: Container(
+        color: const Color(0xFFF9FAFB),
+        child: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(16.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundColor: Color(0xFF1E3A8A),
+                  child: Icon(
+                    Icons.pause,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                SizedBox(height: 16),
+                SizedBox(
+                  width: 256,
+                  child: Column(
+                    children: [
+                      Text(
+                        'Bu ürüne ait herhangi bir işleminiz bulunmamaktadır.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Color(0xFF6B7280),
+                          fontSize: 16,
+                        ),
+                      ),
+                      SizedBox(height: 16),
+                      Text(
+                        'Hesabın Tüm Hareketlerini Görüntüle',
+                        style: TextStyle(
+                          color: Color(0xFF1E3A8A),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomNavigation() {
+    return Container(
+      color: Colors.white,
+      child: Column(
+        children: [
+          Container(
+            height: 1,
+            color: const Color(0xFFE5E7EB),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildBottomNavItem(Icons.home, 'Ana Sayfa', true),
+                _buildBottomNavItem(Icons.description, 'Başvurular', false),
+                _buildMenuButton(),
+                _buildBottomNavItem(Icons.send, 'Para Gönder', false),
+                _buildBottomNavItem(Icons.credit_card, 'Ödeme Yap', false),
+              ],
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.only(top: 8, bottom: 8),
+            width: 128,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.grey[800],
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBottomNavItem(IconData icon, String label, bool isActive) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          icon,
+          color: isActive ? const Color(0xFF1E3A8A) : const Color(0xFF9CA3AF),
+          size: 24,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: TextStyle(
+            color: isActive ? const Color(0xFF1E3A8A) : const Color(0xFF9CA3AF),
+            fontSize: 12,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMenuButton() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: const BoxDecoration(
+            color: Color(0xFFEF4444),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.apps,
+            color: Colors.white,
+            size: 20,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEF4444),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Text(
+            'MENÜ',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /* =============== CHAT =============== */
@@ -426,6 +864,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   late stt.SpeechToText _speech;
   bool _isListening = false;
+
+  bool _isSending = false;
+
+  DateTime? _firstUserMessageTime;
 
   @override
   void initState() {
@@ -482,37 +924,83 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       await _speech.stop();
       setState(() => _isListening = false);
     }
-    _messages.clear();
+
     if (!mounted) return;
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const FeedbackScreen()));
+
+    if (_firstUserMessageTime == null) {
+      // Hiç mesaj yok → Home
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const MobilDenizScreen()),
+      );
+      return;
+    }
+
+    final duration = DateTime.now().difference(_firstUserMessageTime!);
+
+    if (duration.inSeconds >= 15) {
+      // 30 saniye geçmiş → Feedback
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const FeedbackScreen()),
+      );
+    } else {
+      // 30 saniye dolmamış → Home
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const MobilDenizScreen()),
+      );
+    }
   }
 
-  void _send() {
+  Future<void> _send() async {
+    if (_isSending) return;
+
     final text = _controller.text.trim();
     if (text.isEmpty) return;
 
     setState(() {
+      _isSending = true;
+      // mesajı hemen ekle
       _messages.add(_Msg(text: text, isUser: true));
     });
+
+    _firstUserMessageTime ??= DateTime.now();
+
     _controller.clear();
-    _maybeStickToBottom(); // animasyon YOK, sadece en alttaysa
+    _maybeStickToBottom();
 
     // asistan typing simülasyonu
     final typingMsg = _Msg(text: '', isUser: false, isTyping: true);
     setState(() => _messages.add(typingMsg));
     _maybeStickToBottom();
 
-    Future.delayed(const Duration(milliseconds: 1200), () {
-      if (!mounted) return;
-      final idx = _messages.indexOf(typingMsg);
-      if (idx != -1) {
-        setState(() {
-          _messages.removeAt(idx);
-          _messages.add(_Msg(text: "Bunu duydum: $text", isUser: false));
-        });
-        _maybeStickToBottom();
-      }
+    // async gönderme simülasyonu
+    final response = await Future.delayed(
+      const Duration(milliseconds: 1200),
+      () => "Bunu duydum: $text",
+    );
+
+    if (!_isSending) {
+      // iptal edildi, sadece typing balonunu sil
+      setState(() {
+        _messages.removeWhere((m) => m.isTyping);
+      });
+      return;
+    }
+
+    // gönderme başarılıysa typing balonunu değiştir
+    final idx = _messages.indexOf(typingMsg);
+    if (idx != -1) {
+      setState(() {
+        _messages.removeAt(idx);
+        _messages.add(_Msg(text: response, isUser: false));
+        _isSending = false;
+      });
+      _maybeStickToBottom();
+    }
+  }
+
+  void _cancelSend() {
+    setState(() {
+      _isSending = false;
     });
   }
 
@@ -542,12 +1030,14 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFF0055A4),
+        automaticallyImplyLeading: false,
         toolbarHeight: 64,
         titleSpacing: 0,
         title: Row(
           children: [
+            
             Padding(
-              padding: const EdgeInsets.only(left: 8),
+              padding: const EdgeInsets.only(left: 12),
               child: Image.asset('assets/images/dumen.png',
                   height: 42, fit: BoxFit.contain),
             ),
@@ -565,7 +1055,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.only(right: 12),
               child: InkWell(
                 onTap: _goFeedback,
                 child: Column(
@@ -573,11 +1063,6 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                   children: const [
                     Icon(Icons.close, color: Colors.white),
                     SizedBox(height: 2),
-                    Text(
-                      'Sohbeti\nsonlandır',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 10),
-                    ),
                   ],
                 ),
               ),
@@ -610,7 +1095,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               bottom: true,
               child: Row(children: [
                 IconButton(
-                  icon: Icon(_isListening ? Icons.mic : Icons.mic_none,
+                  icon: Icon(_isListening ? Icons.mic_none : Icons.mic,
                       color: const Color(0xFF0055A4)),
                   onPressed: _toggleListen,
                   tooltip: _isListening ? 'Dinlemeyi durdur' : 'Konuşarak yaz',
@@ -641,12 +1126,20 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                     ),
                   ),
                 ),
-                IconButton(
-                  icon:
-                      const Icon(Icons.send_rounded, color: Color(0xFF0055A4)),
-                  onPressed: _send,
-                  tooltip: 'Gönder',
-                ),
+                _isSending
+                    ? IconButton(
+                        icon: Icon(Icons.pause_circle_filled_outlined,
+                         size: MediaQuery.of(context).size.width * 0.07, // ekran genişliğinin %8’i
+                            color: Color(0xFF0055A4)),
+                        onPressed: _cancelSend,
+                        tooltip: 'İptal Et',
+                      )
+                    : IconButton(
+                        icon: const Icon(Icons.send_rounded,
+                            color: Color(0xFF0055A4)),
+                        onPressed: _send,
+                        tooltip: 'Gönder',
+                      ),
               ]),
             ),
           ),
@@ -680,47 +1173,52 @@ class _Bubble extends StatelessWidget {
 
     return Align(
       alignment: align,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: radius,
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 4,
-                offset: const Offset(0, 2))
-          ],
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.7,
         ),
-        child: Column(
-          crossAxisAlignment:
-              isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(msg.text,
-                style: TextStyle(color: fg, fontSize: 15, height: 1.3)),
-            const SizedBox(height: 6),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  timeText,
-                  style: TextStyle(
-                    color: isUser
-                        ? Colors.white.withValues(alpha: 0.90)
-                        : Colors.grey.shade600,
-                    fontSize: 11,
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: radius,
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2))
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment:
+                isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(msg.text,
+                  style: TextStyle(color: fg, fontSize: 15, height: 1.3)),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    timeText,
+                    style: TextStyle(
+                      color: isUser
+                          ? Colors.white.withValues(alpha: 0.90)
+                          : Colors.grey.shade600,
+                      fontSize: 11,
+                    ),
                   ),
-                ),
-                if (isUser) ...[
-                  const SizedBox(width: 6),
-                  const Icon(Icons.done_all,
-                      size: 16, color: Color(0xFF1DA1F2)), // mavi çift tik
+                  if (isUser) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.done_all,
+                        size: 16, color: Color(0xFF1DA1F2)), // mavi çift tik
+                  ],
                 ],
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -838,14 +1336,14 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     await _platformPopup(context, 'Değerlendirmeniz kaydedildi!');
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      MaterialPageRoute(builder: (_) => const MobilDenizScreen()),
       (route) => false,
     );
   }
 
   void _exitWithoutFeedback() {
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      MaterialPageRoute(builder: (_) => const MobilDenizScreen()),
       (route) => false,
     );
   }
